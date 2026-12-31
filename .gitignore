@@ -1,0 +1,51 @@
+# Environment dan secrets
+/.backups/
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.crt
+*.key
+*.dump
+*.bak
+*.sql
+!supabase/migrations/*.sql
+
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+.next-verification/
+out/
+
+# Build dan coverage
+dist/
+build/
+coverage/
+
+# Supabase local
+supabase/.branches/
+supabase/.profiles/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS dan editor
+.DS_Store
+.idea/
+.vscode/
+
+# Temporary files
+*.tmp
+*.swp
+
+# Slice 1 verification artifacts
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+.vercel
+.env*

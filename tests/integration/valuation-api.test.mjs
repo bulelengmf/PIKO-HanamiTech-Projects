@@ -1,0 +1,13 @@
+import{test}from'node:test';import assert from'node:assert/strict';import{randomUUID}from'node:crypto';import{httpClient}from'../helpers/http-client.mjs';const PROJECT_REF = process.env.SUPABASE_PROJECT_REF || "__unset__";
+test('P6 Management-only valuation recovery API returns exact decimal strings',{skip:process.env.PIKO_ALLOW_DEV_WRITE!==PROJECT_REF||!process.env.PIKO_DEV_PASSWORD},async()=>{
+ const manager=await httpClient('management'),barista=await httpClient('barista'),purchaser=await httpClient('purchaser');async function data(response){assert.equal(response.status,200,await response.clone().text());return(await response.json()).data;}
+ const category=await data(await manager('categories','POST',{name:'Test valuation API '+randomUUID(),is_active:true})),item=await data(await manager('items','POST',{category_id:category,sku:'T-'+randomUUID(),name:'Test unknown cost API',base_unit:'g',minimum_qty:'0',is_active:true}));
+ await data(await manager('inventory/opening-balances','POST',{item_id:item,quantity:'0',expected_unit:'g'},randomUUID()));
+ const request=await data(await barista('purchase-requests','POST',{lines:[{item_id:item,quantity:'2',expected_unit:'g'}],notes:null},randomUUID())),requestRow=await data(await purchaser('purchase-requests/'+request.requestId)),line=requestRow.rows[0].lines[0];
+ await data(await purchaser('purchase-requests/decisions','POST',{line_id:line.id,revision:1,decision:'buy',reason:null},randomUUID()));
+ const order=await data(await purchaser('purchases','POST',{request_id:request.requestId,supplier:'Vendor',reference_no:null,notes:null,lines:[{request_line_id:line.id,quantity:'2',expected_unit:'g',unit_price:null}]},randomUUID())),purchase=await data(await purchaser('purchases/'+order.purchaseId)),purchaseLine=purchase.rows[0].lines[0];
+ const receipt=await data(await purchaser('purchases/receivings','POST',{purchase_id:order.purchaseId,lines:[{purchase_line_id:purchaseLine.id,revision:1,quantity:'2',expected_unit:'g'}],over_receive_reason:null},randomUUID())),movement=receipt.lines[0].movementId;
+ assert.equal((await purchaser('valuation/recoveries')).status,403);const list=await data(await manager('valuation/recoveries'));assert.ok(list.rows.some(row=>row.movement_id===movement));
+ const payload={movement_id:movement,revision:1,new_unit_cost:'12.5',reason:'Invoice terverifikasi'};assert.equal((await barista('valuation/corrections','POST',payload,randomUUID())).status,403);
+ const corrected=await data(await manager('valuation/corrections','POST',payload,randomUUID()));assert.equal(corrected.inventoryValue,'25');assert.equal(corrected.averageCost,'12.5');assert.equal(corrected.costIsComplete,true);
+});

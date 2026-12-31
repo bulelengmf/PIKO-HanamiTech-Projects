@@ -1,0 +1,3 @@
+# Override halaman penerimaan
+
+Mengikuti token `MASTER.md`; ini lembar kerja Barista yang dipakai sambil bergerak di outlet. Dahulukan pesanan yang masih punya sisa, pencarian/scan item, lalu input jumlah per barang dengan satuan yang jelas. Target sentuh minimal 44px dan input angka memakai keyboard numerik. Tampilkan jumlah pesanan, sudah diterima, sisa, serta riwayat secara ringkas. Semua kuantitas tetap dikonfirmasi manusia. Tinjauan dan konfirmasi posting tetap wajib; cegah submit ganda dan pertahankan pemulihan retry. Jangan tampilkan harga kepada Barista atau memberi capability receiving kepada Purchaser.
