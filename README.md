@@ -1,4 +1,4 @@
-# Piko: Purchasing, Inventory & Kitchen Operation
+# PIKO: Purchasing, Inventory & Kitchen Operation
 
 Piko is a standalone, online-only F&B inventory management web app built for single-outlet cafe operations. It runs independently from your POS to handle purchasing, stock tracking, and kitchen usage.
 
