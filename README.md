@@ -1,60 +1,42 @@
-# Piko — Purchasing, Inventory & Kitchen Operation
+# Piko: Purchasing, Inventory & Kitchen Operation
 
-Aplikasi web manajemen inventori F&B mandiri (standalone dari POS) untuk operasional satu outlet kafe secara online-only.
+Piko is a standalone, online-only F&B inventory management web app built for single-outlet cafe operations. It runs independently from your POS to handle purchasing, stock tracking, and kitchen usage.
 
-## Ringkasan Stack
+## User Roles
 
-- **Framework & UI:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Radix UI / shadcn primitives
-- **Database & Auth:** PostgreSQL / Supabase (`Supabase Auth` + PostgreSQL RPC)
-- **Utilitas:** `pg`, JsBarcode, ZXing, Motion, Lucide Icons
-- **Pengujian:** Node Test Runner (unit & integration), Playwright (browser)
+Operations are split into three internal roles, keeping cost and valuation data isolated from floor staff:
 
-## Arsitektur Ringkas
+| Role | Responsibilities |
+| :--- | :--- |
+| **Management** (`management`) | Manages master items and categories, opening balances, user accounts, final stock count approvals, valuation adjustments, and operational reports. |
+| **Barista** (`barista`) | Logs manual usage (`NON_SALE_USAGE`, `WASTE`, `SALE_FALLBACK`), submits purchase requests, receives deliveries (without seeing prices or valuations), and performs physical stock counts. |
+| **Purchaser** (`purchaser`) | Reviews purchase request line items and creates purchase orders. |
 
-- **Modular Monolith + BFF (`/api/v1/*`):** Seluruh mutasi dan pembacaan data melalui API Gateway tunggal di `src/app/api/v1/[...path]/route.ts` dengan sesi cookie `HttpOnly` (`SameSite=Strict`), validasi `Origin`, allowlist payload ketat, dan header `Idempotency-Key` UUID untuk operasi tulis.
-- **Keamanan Database (Defense-in-Depth):** Tabel berada di schema `piko_private` dengan RLS aktif (default-deny untuk `anon`/`authenticated`). Seluruh akses aplikasi melewati fungsi RPC `SECURITY DEFINER` dengan validasi aktor dan pembatasan kolom biaya di level server & database.
-- **Pemisahan Peran Internal (3 Role):**
-  - `management`: Master item/kategori, saldo awal, manajemen akun, persetujuan akhir stock count, koreksi valuasi, dan laporan operasional.
-  - `barista`: Pemakaian manual (`NON_SALE_USAGE`, `WASTE`, `SALE_FALLBACK`), pengajuan purchase request, receiving barang (tanpa akses harga/valuasi), dan hitung fisik stock count.
-  - `purchaser`: Keputusan line purchase request dan pembuatan purchase order.
-- **Ledger & Valuasi:** Pergerakan stok dicatat pada ledger append-only dengan metode perpetual Weighted Average Cost (WAC) dan pemrosesan kuantitas/nominal menggunakan decimal string (tanpa floating point JS).
+## Architecture & Security
 
-## Struktur Folder Utama
+* **Modular Monolith & BFF (`/api/v1/*`):** All reads and writes go through a single API Gateway at `src/app/api/v1/[...path]/route.ts`. It enforces `HttpOnly` cookie sessions (`SameSite=Strict`), `Origin` validation, strict payload allowlists, and UUID `Idempotency-Key` headers for write operations.
+* **Database Security (Defense-in-Depth):** All tables live inside the `piko_private` schema with RLS enabled (default-deny for `anon` and `authenticated`). The app accesses data strictly through `SECURITY DEFINER` RPC functions that validate the acting user and strip cost columns at both the server and database layers.
+* **Ledger & Valuation:** Stock movements are recorded in an append-only ledger using perpetual Weighted Average Cost (WAC). Quantities and monetary values are processed as decimal strings to avoid JavaScript floating-point precision issues.
 
-- `src/` — Kode aplikasi Next.js (App Router, API Gateway, fitur UI per modul, dan helper domain).
-- `supabase/migrations/` — File migrasi SQL skema, tabel `piko_private`, RLS, dan fungsi RPC (`0001`–`0033`).
-- `scripts/` — Utilitas CLI operasional & verifikasi target Supabase (`cloud.mjs`, `users-create.mjs`, dll.).
-- `tests/` — Unit test (`tests/unit/`), integration test (`tests/integration/`), dan browser test Playwright (`tests/browser/`).
-- `deploy/vps/` — Contoh konfigurasi deployment VPS (`nginx.conf.example`, `piko.service.example`, `web.env.example`).
+## Tech Stack
 
-## Setup Lokal
+* **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Radix UI / shadcn primitives
+* **Backend & Auth:** PostgreSQL, Supabase (`Supabase Auth` + PostgreSQL RPC)
+* **Utilities:** `pg`, JsBarcode, ZXing, Motion, Lucide Icons
+* **Testing:** Node Test Runner (unit & integration), Playwright (browser)
 
-1. Instal dependensi:
+## Project Structure
+
+| Path | Description |
+| :--- | :--- |
+| `src/` | Next.js app source code (App Router, API Gateway, feature modules, and domain helpers). |
+| `supabase/migrations/` | SQL migrations for schemas, `piko_private` tables, RLS policies, and RPC functions (`0001` to `0033`). |
+| `scripts/` | Operational CLI scripts and Supabase verification tools (`cloud.mjs`, `users-create.mjs`, etc.). |
+| `tests/` | Unit (`tests/unit/`), integration (`tests/integration/`), and Playwright browser tests (`tests/browser/`). |
+| `deploy/vps/` | Sample VPS deployment configs (`nginx.conf.example`, `piko.service.example`, `web.env.example`). |
+
+## Getting Started
+
+1. Install dependencies:
    ```bash
    npm install
-   ```
-2. Salin template environment ke `.env.local` dan isi sesuai project Supabase Anda:
-   ```bash
-   cp .env.example .env.local
-   ```
-   Variabel utama yang digunakan:
-   - `NEXT_PUBLIC_SUPABASE_URL` — URL project Supabase (`https://your-project-ref.supabase.co`)
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — Publishable key project Supabase
-   - `SUPABASE_PROJECT_REF` — ID project ref Supabase (wajib untuk skrip CLI/operasional)
-   - `APP_BASE_URL` — Origin lokal aplikasi (mis. `http://localhost:3000`)
-   - `PIKO_DEV_ALLOWED_ORIGINS` — Daftar origin HTTP lokal tambahan yang diizinkan saat mode `development` (opsional, dipisahkan koma)
-3. Jalankan server pengembangan:
-   ```bash
-   npm run dev
-   ```
-
-## Perintah Verifikasi Aman
-
-```bash
-npm run typecheck
-npm run lint
-npm test
-npm run build -- --webpack
-```
-
-> **Catatan:** Lihat [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) untuk atribusi lisensi pustaka pihak ketiga.
